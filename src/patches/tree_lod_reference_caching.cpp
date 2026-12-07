@@ -72,7 +72,7 @@ namespace Patches::TreeLodReferenceCaching
                     if (objectReference) {
                         const auto object3D = objectReference->Get3D();
                         const auto parentCell = objectReference->GetParentCell();
-                        if (object3D && !object3D->GetAppCulled() && parentCell->IsAttached()) {
+                        if (object3D && !object3D->GetAppCulled() && parentCell && parentCell->IsAttached()) {
                             static auto bEnableStippleFade = RE::GetINISetting("bEnableStippleFade:Display");  // ini settings are kept in a linked list, so we'll cache it
                             if (bEnableStippleFade->GetBool()) {
                                 const auto objectFadeNode = object3D->AsFadeNode();

@@ -1,9 +1,14 @@
 #include "clean_cosaves.h"
 
-#include <boost/regex.hpp>
-
 namespace Util::CoSaves
 {
+    // path::string() throws on characters outside the ANSI code page
+    static std::string ToUTF8(const std::filesystem::path& a_path)
+    {
+        const auto u8 = a_path.u8string();
+        return { reinterpret_cast<const char*>(u8.data()), u8.size() };
+    }
+
     std::optional<std::filesystem::path> GetSavesPath()
     {
         wchar_t*                                                       buffer;
@@ -26,7 +31,7 @@ namespace Util::CoSaves
 
         std::error_code ec;
         if (!std::filesystem::exists(path, ec) || ec) {
-            REX::ERROR("Path \"{}\" does not exist"sv, path.string());
+            REX::ERROR("Path \"{}\" does not exist"sv, ToUTF8(path));
             if (ec)
                 REX::ERROR("Error message: {}"sv, ec.message());
 
@@ -41,33 +46,33 @@ namespace Util::CoSaves
         if (!savesPath)
             return false;
 
-        REX::TRACE("cleaning cosaves in path {}"sv, savesPath->string());
+        REX::TRACE("cleaning cosaves in path {}"sv, ToUTF8(*savesPath));
 
-        constexpr auto                     REGEX_CONSTANTS = boost::regex_constants::ECMAScript | boost::regex_constants::icase;
-        const boost::regex                 cosavePattern(R"(.*\.skse$)", REGEX_CONSTANTS);
         std::vector<std::filesystem::path> matches;
         std::error_code                    ec;
 
-        for (const auto& dirEntry : std::filesystem::directory_iterator(*savesPath)) {
-            if (dirEntry.is_regular_file()) {
-                const auto& cosave = dirEntry.path();
-                if (boost::regex_match(cosave.filename().string(), cosavePattern)) {
+        // non-throwing overloads + wide-string compare: save names with non-ANSI characters made filename().string() throw and crash on startup
+        std::error_code iterEc;
+        for (std::filesystem::directory_iterator it(*savesPath, iterEc), end; !iterEc && it != end; it.increment(iterEc)) {
+            if (it->is_regular_file(ec)) {
+                const auto& cosave = it->path();
+                if (_wcsicmp(cosave.extension().c_str(), L".skse") == 0) {
                     auto save = cosave;
                     save.replace_extension(".ess"sv);
                     if (!std::filesystem::exists(save, ec)) {
                         if (!ec)
                             matches.push_back(cosave);
                         else
-                            REX::ERROR("Error while checking if \"{}\" exists: {}"sv, save.string(), ec.message());
+                            REX::ERROR("Error while checking if \"{}\" exists: {}"sv, ToUTF8(save), ec.message());
                     }
                 }
             }
         }
 
         for (const auto& match : matches) {
-            REX::TRACE("removing \"{}\""sv, match.string());
+            REX::TRACE("removing \"{}\""sv, ToUTF8(match));
             if (!std::filesystem::remove(match, ec) || ec) {
-                REX::ERROR("Failed to remove \"{}\""sv, match.string());
+                REX::ERROR("Failed to remove \"{}\""sv, ToUTF8(match));
                 if (ec)
                     REX::ERROR("Error message: {}"sv, ec.message());
             }

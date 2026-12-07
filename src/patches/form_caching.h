@@ -46,8 +46,14 @@ namespace Patches::FormCaching
                 }
             }
 
-            // lookup form in bethesda's map
-            formPointer = RE::TESForm::LookupByID(a_formId);
+            // lookup form in bethesda's map; keep the read lock until cached so a concurrent RemoveAt can't leave a dangling pointer in the cache
+            const auto& [map, lock] = RE::TESForm::GetAllForms();
+            const RE::BSReadLockGuard locker{ lock };
+
+            if (map) {
+                const auto it = map->find(a_formId);
+                formPointer = it != map->end() ? it->second : nullptr;
+            }
 
             if (formPointer != nullptr) {
                 g_formCache[masterId].emplace(baseId, formPointer);

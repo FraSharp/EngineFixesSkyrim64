@@ -119,12 +119,6 @@ endif()
 find_package(TBB CONFIG REQUIRED)
 find_package(safetyhook CONFIG REQUIRED)
 
-if(POLICY CMP0167)
-    cmake_policy(SET CMP0167 NEW)
-endif()
-
-find_package(Boost CONFIG REQUIRED COMPONENTS regex)
-
 # ---- Add source files ----
 include(cmake/headerlist.cmake)
 include(cmake/sourcelist.cmake)
@@ -182,7 +176,6 @@ target_link_libraries(
     safetyhook::safetyhook
     TBB::tbb
     TBB::tbbmalloc
-    Boost::regex
 )
 
 target_precompile_headers(
